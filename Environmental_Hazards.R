@@ -1,11 +1,9 @@
 ##########################################
 ## created: 8/28/2026  
-## last modified: 10/14/2026
+## last modified: 12/11/2026
 ## author: tyler mcdaniel
-## purpose: create EPA pollution data
+## purpose: create Hazardous Sites data
 ##########################################
-
-
 
 library(ncdf4)
 library(sf)
@@ -23,18 +21,17 @@ library(tidygeocoder)
 library(janitor)
 library(stringr)
 
-
-setwd("/Users/tylermcdaniel/Library/CloudStorage/GoogleDrive-tylermc@stanford.edu/My Drive/ARPA-H/")
+# set working directory
+setwd("/Users/tylermcdaniel/Library/CloudStorage/GoogleDrive-tylermc@stanford.edu/My Drive/ARPA-H/data/hazardous_sites")
 
 
 ################################################################################
 ## brownfields
 
-
 # brownfields
-brownfields1 <- read_csv("Test_data_files/EPA/CIMC Basic Search Result.csv")
+brownfields1 <- read_csv("raw_data/CIMC Basic Search Result.csv")
 
-brownfields2 <- read_csv("Test_data_files/EPA/CIMC_Brownfields_Download.csv")
+brownfields2 <- read_csv("raw_data/CIMC_Brownfields_Download.csv")
 
 # Using sub() to remove everything before the ID
 brownfields1 %<>%
@@ -63,8 +60,6 @@ brownfields_clean <- brownfields %>%
   clean_names()
 
 # fix character issue
-# Replace 'df' with your dataframe name
-# clean up
 brownfields_clean[] <- lapply(brownfields_clean, function(x) {
   if (is.character(x)) iconv(x, from = "UTF-8", to = "UTF-8", sub = "") else x
 })
@@ -74,7 +69,7 @@ brownfields_clean[] <- lapply(brownfields_clean, function(x) {
 brownfields_clean %<>%
   mutate(address_full = paste(location_address, city_name, state_code, postal_code)) 
 
-
+# add addresses without lat/long
 brownfields_lat_long_imp <- brownfields_clean %>%
   filter(is.na(latitude) | is.na(longitude)) %>%
   select(epa_id, brownfields_link_csv, address_full) %>%
@@ -97,29 +92,31 @@ brownfields_clean %<>%
 brownfields_clean %<>%
   filter(!is.na(latitude) & !is.na(longitude))
 
-# make spatial
-#brownfields_clean %<>%
-#  st_as_sf(coords = c("longitude", "latitude"))
+
+# select vars of interest
+brownfields_clean %<>%
+  select(brownfield_id, size_in_acres, contaminants_rec, contaminants_found_below_actionable_level,
+         contaminants_found_below_actionable_level, contaminants_cleanedup, longitude, latitude)
 
 # save
-write_csv(brownfields_clean, "Test_data_files/EPA/brownfields_clean.csv")
-brownfields_clean <- read_csv("Test_data_files/EPA/brownfields_clean.csv") %>% st_as_sf(coords = c("longitude", "latitude"))
+write_csv(brownfields_clean, "clean_data/brownfields_clean.csv")
+#brownfields_clean <- read_csv("clean_data/brownfields_clean.csv")
+
+# make spatial - add radius of acreage?
+brownfields_clean %<>%
+  st_as_sf(coords = c("longitude", "latitude"),
+           crs = "WGS84")
+
+
+# save as .gdb file
+st_write(brownfields_clean, "clean_data/brownfields_clean.gdb")
+
 
 ################################################################################
 ## superfund sites
 
-# Superfund sites 
-superfund <- read_csv("Test_data_files/School_hazards/2wxpv-osfstorage-archive/Data/Pollution Sites/Superfund/superfund_sites_with_coordinates_new.csv")
-
-#url <- "https://services.arcgis.com/cJ9YHowT8TU7DUyn/ArcGIS/rest/services/FAC_Superfund_Site_Boundaries_EPA_Public/FeatureServer/0"
-#layer <- arc_open(url)
-#npl_boundaries <- arc_select(layer)  # pulls all records, paginating internally
-
-# write as geojson file
-#st_write(npl_boundaries, "Test_data_files/EPA/npl_boundaries.geojson")
-
-npl_boundaries <- st_read("Test_data_files/EPA/npl_boundaries.geojson")
-
+# gather superfund data
+superfund <- read_csv("raw_data/cqry9102026224549.csv", skip = 9)
 
 # create clean version
 superfund_clean <- superfund %>%
@@ -129,6 +126,35 @@ superfund_clean <- superfund %>%
 superfund_clean %<>%
   filter(!is.na(epa_id))
 
+# gather lat/long from sems data
+sems_files <- list.files("raw_data",
+                    pattern    = paste0("^", "sems", ".*\\.csv$"),
+                    full.names = TRUE)
+
+# check that file names are correct
+sems_files
+
+# add lat/long for sites in the SEMS data
+sems <- pmap_dfr(list(as.list(sems_files)),
+                 read_csv)
+
+# select vars of interest
+sems %<>%
+  clean_names() %>%
+  select(sems_epa_id, latitude_longitude)
+
+# separate lat/long columns
+sems %<>%
+  separate_wider_delim(cols = latitude_longitude, 
+  delim = "/", 
+  names = c("latitude", "longitude"))
+
+# join superfund data with sems lat/long values
+superfund_clean %<>%
+  left_join(sems, 
+            by = c("epa_id" = "sems_epa_id"))
+
+
 # flag lat/long values less than 4 decimals (not very precise)
 superfund_clean %<>%
   mutate(imprecise_flag = case_when(nchar(latitude) < 7 ~ 1, 
@@ -137,17 +163,49 @@ superfund_clean %<>%
 
 # for superfund sites missing lat/long, impute values
 superfund_clean %<>%
-  mutate(address_full = paste(street_address, city, state, zip)) 
+  mutate(address_full = paste(street_address, city, state, zip_code)) 
 
+# define chunks for imputation
+superfund_clean %<>%
+  mutate(chunk = ceiling(row_number() / 1000))
 
-superfund_lat_long_imp <- superfund_clean %>%
-  filter(is.na(latitude) | is.na(longitude) | imprecise_flag == 1) %>%
-  select(epa_id, address_full) %>%
-  geocode(address = address_full,
-          method = "osm", lat = latitude_imp, long = longitude_imp)
+# function to get imputed address data for each chunk
+get_chunk_imputations <- function(ch){
 
-# currently, 628 coded, 1078 not coded
+  # limit to chunk
+  superfund_data <- superfund_clean %>%
+    filter(chunk == ch)
+  
+  # gather lat long 
+lat_long <- superfund_data %>%
+        select(epa_id, address_full) %>%
+        geocode(address = address_full,
+                method = "census", 
+                lat = latitude_imp, long = longitude_imp)
 
+# if no non-NA values, try again
+while(sum(is.na(lat_long$latitude_imp)) == 0){
+  lat_long <- superfund_data %>%
+    select(epa_id, address_full) %>%
+    geocode(address = address_full,
+            method = "census", 
+            lat = latitude_imp, long = longitude_imp)
+} 
+
+# finally return output
+  return(lat_long)
+  }
+
+# gather imputed lat/long
+superfund_lat_long_imp <- pmap_dfr(list(as.list(1:56)),
+                                   get_chunk_imputations)
+
+# check that lat/long are gathered for all chunks
+table(is.na(superfund_lat_long_imp$latitude_imp), superfund_clean$chunk)
+
+# add to superfund_clean
+superfund_clean %<>%
+  left_join(superfund_lat_long_imp)
 
 # merge back with superfund
 superfund_clean %<>%
@@ -157,39 +215,80 @@ superfund_clean %<>%
          longitude = case_when(is.na(longitude) | imprecise_flag == 1 ~ longitude_imp,
                                .default = as.numeric(longitude)))
 
-# drop 1078 obs with no lat/long
+# check how many are still missing
+table(is.na(superfund_clean$latitude))
+
+# nearly all active sites and npl sites are gathered
+table(is.na(superfund_clean$latitude), superfund_clean$site_status)
+
+table(is.na(superfund_clean$latitude), superfund_clean$npl_status)
+
+# filter out missing coordinates
 superfund_clean %<>%
   filter(!is.na(latitude) & !is.na(longitude))
 
-# make spatial
-#superfund_clean %<>%
-#  st_as_sf(coords = c("longitude", "latitude"))
+# select variables of interest
+superfund_clean %<>%
+  select(epa_id, npl_status, non_npl_status, 
+        non_npl_status_category, non_npl_status_subcategory, non_npl_status_date,
+        hrs_score, site_status, site_type, site_type_subcategory,
+         longitude, latitude)
 
 # save
-write_csv(superfund_clean, "Test_data_files/EPA/superfund_clean.csv")
-superfund_clean <- read_csv("Test_data_files/EPA/superfund_clean.csv") 
+write_csv(superfund_clean, "clean_data/superfund_clean.csv")
 
+# make spatial
+superfund_clean %<>%
+  st_as_sf(coords = c("longitude", "latitude"),
+           crs = "WGS84")
+
+# save as .gdb file
+st_write(superfund_clean, "clean_data/superfund_clean.gdb")
 
 ################################################################################
 ## tris
 
 
+# function to clean tri data
+clean_tri <- function(year){
+  
+  tri_data <- read_csv(paste0("raw_data/", year, "_us.csv"))
+  
+  # clean up names
+  tri_clean <- tri_data %>%
+    rename_with(~ str_sub(., 3)) %>%
+    clean_names()
+  
+  # select vars of interest
+  tri_clean %<>%
+    select(year, trifd, frs_id, primary_naics, 
+           industry_sector_code, industry_sector,
+           chemical, tri_chemical_compound_id,
+           metal_category, carcinogen, pbt, 
+           pfas, form_type, unit_of_measure,
+           on_site_release_total, 
+           longitude, latitude)
+  
+  return(tri_clean)
+  
+}
+
+
 # TRI sites
-tri <- read_csv("Test_data_files/School_hazards/2wxpv-osfstorage-archive/Data/Pollution Sites/TRI/2024_us.csv")
-
-# clean up names
-tri_clean <- tri %>%
-  rename_with(~ str_sub(., 3)) %>%
-  clean_names()
-
-# make spatial
-#tri_clean %<>%
-#  st_as_sf(coords = c("longitude", "latitude"))
+tri_clean <- pmap_dfr(list(as.list(seq(2000, 2024, 1))), 
+                      clean_tri)
 
 # save
-write_csv(tri_clean, "Test_data_files/EPA/tri_clean.csv")
-tri_clean <- read_csv("Test_data_files/EPA/tri_clean.csv")
+write_csv(tri_clean, "clean_data/tri_clean.csv")
+tri_clean <- read_csv("clean_data/tri_clean.csv")
 
+# make spatial
+tri_clean %<>%
+  st_as_sf(coords = c("longitude", "latitude"),
+           crs = "WGS84")
+
+# save as .gdb file
+st_write(tri_clean, "clean_data/tri_clean.gdb")
 
 ################################################################################
 ## nei
