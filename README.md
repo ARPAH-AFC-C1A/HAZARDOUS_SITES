@@ -1,4 +1,4 @@
-*Understanding Hazardous Site Data*
+# **Understanding Hazardous Site Data**
 
 *A primer for the hazardous site area-level enhancement data sets: Where hazardous site data come from, how its tables work, how to link them to further information, and what the known caveats are.*
 
