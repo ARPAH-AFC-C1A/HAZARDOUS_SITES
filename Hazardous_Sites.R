@@ -24,6 +24,13 @@ library(stringr)
 # set working directory
 setwd("/Users/tylermcdaniel/Library/CloudStorage/GoogleDrive-tylermc@stanford.edu/My Drive/ARPA-H/data/hazardous_sites")
 
+# set radii (all in meters, may want to modify depending on usage)
+
+brownfield_radius = 500
+
+superfund_radius = 500
+
+tri_radius = 500
 
 ################################################################################
 ## brownfields
@@ -100,12 +107,16 @@ brownfields_clean %<>%
 
 # save
 write_csv(brownfields_clean, "clean_data/brownfields_clean.csv")
-#brownfields_clean <- read_csv("clean_data/brownfields_clean.csv")
+# brownfields_clean <- read_csv("clean_data/brownfields_clean.csv")
 
-# make spatial - add radius of acreage?
+# make spatial 
 brownfields_clean %<>%
   st_as_sf(coords = c("longitude", "latitude"),
            crs = "WGS84")
+
+# add radius 
+brownfields_clean %<>%
+  st_buffer(dist = brownfield_radius)
 
 
 # save as .gdb file
