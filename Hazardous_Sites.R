@@ -26,11 +26,11 @@ setwd("/Users/tylermcdaniel/Library/CloudStorage/GoogleDrive-tylermc@stanford.ed
 
 # set radii (all in meters, may want to modify depending on usage)
 
-brownfield_radius = 500
+brownfield_radius = 400
 
-superfund_radius = 500
+superfund_radius = 400
 
-tri_radius = 500
+tri_radius = 400
 
 ################################################################################
 ## brownfields
@@ -118,10 +118,8 @@ brownfields_clean %<>%
 brownfields_clean %<>%
   st_buffer(dist = brownfield_radius)
 
-
 # save as .gdb file
 st_write(brownfields_clean, "clean_data/brownfields_clean.gdb")
-
 
 ################################################################################
 ## superfund sites
@@ -247,11 +245,16 @@ superfund_clean %<>%
 
 # save
 write_csv(superfund_clean, "clean_data/superfund_clean.csv")
+# superfund_clean <- read_csv("clean_data/superfund_clean.csv")
 
 # make spatial
 superfund_clean %<>%
   st_as_sf(coords = c("longitude", "latitude"),
            crs = "WGS84")
+
+# add radius 
+superfund_clean %<>%
+  st_buffer(dist = superfund_radius)
 
 # save as .gdb file
 st_write(superfund_clean, "clean_data/superfund_clean.gdb")
@@ -291,12 +294,16 @@ tri_clean <- pmap_dfr(list(as.list(seq(2000, 2024, 1))),
 
 # save
 write_csv(tri_clean, "clean_data/tri_clean.csv")
-tri_clean <- read_csv("clean_data/tri_clean.csv")
+# tri_clean <- read_csv("clean_data/tri_clean.csv")
 
 # make spatial
 tri_clean %<>%
   st_as_sf(coords = c("longitude", "latitude"),
            crs = "WGS84")
+
+# add radius 
+tri_clean %<>%
+  st_buffer(dist = tri_radius)
 
 # save as .gdb file
 st_write(tri_clean, "clean_data/tri_clean.gdb")

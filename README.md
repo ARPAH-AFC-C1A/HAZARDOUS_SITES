@@ -1,10 +1,12 @@
-# **Understanding Hazardous Site Data**
+**Understanding Hazardous Site Data**
 
 *A primer for the hazardous site area-level enhancement data sets: Where hazardous site data come from, how its tables work, how to link them to further information, and what the known caveats are.*
 
 # 1. Purpose of this document
 
-This is a working reference for anyone pulling or reviewing area-level Hazardous Site data. It's meant to sit alongside the variable summary workbook and answer the "why this table, why this caveat" questions before they come up individually. It's not a replacement for the EPA references linked in Section 6.
+This is a working reference for anyone pulling or reviewing area-level Hazardous Site data. It's meant to sit alongside the variable summary workbook and answer the "why this table, why this caveat" questions before they come up individually. It's not a replacement for the EPA references linked in Section 7.
+
+“Hazardous_Sites.R” contains code for cleaning the raw data files.
 
 # 2. The EPA’s Databases
 
@@ -62,13 +64,29 @@ The ACRES database identifies over 40,000 brownfield sites. However, there are a
 
 The TRI data include facilities that produce at least 100 pounds of pollution.
 
-# 5. Temporal Availability and Caveats
+# 5. Defining Spatial Exposure
+
+Studies have measured spatial exposure to TRI, Brownfield, Superfund, and NEI sites at various levels of proximity.
+
+We follow Malik et al (2026) who measure *acute* exposure at ¼ mile (or ~400m). However, users may wish to study exposures at different levels. The table below highlights some of the prominent studies documenting effects at varying distances.
+
+| Citation                               | Hazardous Site      | Distance               | Effects Documented                                                                                      |
+|----------------------------------------|---------------------|------------------------|---------------------------------------------------------------------------------------------------------|
+| (Persico and Venator 2021)             | TRI Facility        | 1 mile                 | 0.024 standard deviation lower test scores, increased likelihood of suspension, drop in school rankings |
+| (Chen, Luo, and Hendryx 2015)          | TRI Facility        | Facility within county | Higher rates of total and cardiovascular mortality                                                      |
+| (Currie et al. 2015)                   | TRI Facility        | 1 mile                 | 0.03 increase in probability of low birthweight birth                                                   |
+| (Persico, Figlio, and Roth 2020)       | Superfund Sites     | 2 miles                | Cognitive and behavioral outcomes                                                                       |
+| (Currie, Greenstone, and Moretti 2011) | NPL Superfund Sites | 2km                    | 20-25% increase in risk of congenital abnormalities                                                     |
+| (Slawsky et al. 2022)                  | Brownfields         | 2000m                  | Birth defects, especially cardiovascular and external defects                                           |
+| (Lodge et al. 2020)                    | Brownfields         | 200m                   | 0.30 (log<sub>e</sub>-unit decrease in sjTRECs per million whole blood cells                            |
+
+# 6. Temporal Availability and Caveats
 
 The NEI is collected from states, localities, and tribal sources, which vary in what they consider point sources. For example, some states voluntarily provide data on sources such as dry cleaners, gas stations, and livestock facilities, which are generally captured as nonpoint sources.
 
 California has a different onroad pollution model than other states, which use the MOVES model.
 
-# 6. Additional Documentation
+# 7. Additional Documentation
 
 Superfund Documentation: [here](https://www.epa.gov/cleanups/cleanups-my-community-about-data#superfund)
 
@@ -77,3 +95,21 @@ Brownfield Documentation: [here](https://www.epa.gov/cleanups/cleanups-my-commun
 TRI Documentation: [2024](https://www.epa.gov/system/files/documents/2025-09/basic_data_files_documentation_august_2024.pdf) (most current)
 
 NEI Documentation: [2011](https://www.epa.gov/air-emissions-inventories/2011-national-emissions-inventory-nei-technical-support-document), [2014](https://www.epa.gov/air-emissions-inventories/2014-national-emissions-inventory-nei-technical-support-document-tsd), [2017](https://www.epa.gov/sites/default/files/2021-02/documents/nei2017_tsd_full_jan2021.pdf), [2020](https://www.epa.gov/air-emissions-inventories/2020-national-emissions-inventory-nei-technical-support-document-tsd), [2023](https://gaftp.epa.gov/Air/nei/2023/doc/TSD/)
+
+# **References**
+
+Chen, Bo-chiuan, Juhua Luo, and Michael Hendryx. 2015. “Zinc Compound Air Releases from Toxics Release Inventory Facilities and Cardiovascular Disease Mortality Rates.” *Environmental Research* 142:96–103. doi:10.1016/j.envres.2015.06.022.
+
+Currie, Janet, Lucas Davis, Michael Greenstone, and Reed Walker. 2015. “Environmental Health Risks and Housing Values: Evidence from 1,600 Toxic Plant Openings and Closings.” *American Economic Review* 105(2):678–709. doi:10.1257/aer.20121656.
+
+Currie, Janet, Michael Greenstone, and Enrico Moretti. 2011. “Superfund Cleanups and Infant Health.” *American Economic Review* 101(3):435–41. doi:10.1257/aer.101.3.435.
+
+Lodge, Evans K., Lawrence S. Engel, Sara Ferrando-Martínez, Derek Wildman, Monica Uddin, Sandro Galea, and Allison E. Aiello. 2020. “The Association between Residential Proximity to Brownfield Sites and High-Traffic Areas and Measures of Immunity.” *Journal of Exposure Science & Environmental Epidemiology* 30(5):824–34. doi:10.1038/s41370-020-0226-2.
+
+Malik, Sohil, Matthew A. Kraft, and Grace T. Falken. 2026. “US Schools’ Proximity to Environmental Hazard Sites: A National Analysis.” *Proceedings of the National Academy of Sciences* 123(33):e2609567123. doi:10.1073/pnas.2609567123.
+
+Persico, Claudia, David Figlio, and Jeffrey Roth. 2020. “The Developmental Consequences of Superfund Sites.” *Journal of Labor Economics* 38(4):1055–97. doi:10.1086/706807.
+
+Persico, Claudia L., and Joanna Venator. 2021. “The Effects of Local Industrial Pollution on Students and Schools.” *Journal of Human Resources* 56(2):406–45. doi:10.3368/jhr.56.2.0518-9511R2.
+
+Slawsky, Erik D., Anne M. Weaver, Thomas J. Luben, and Kristen M. Rappazzo. 2022. “A Cross-Sectional Study of Brownfields and Birth Defects.” *Birth Defects Research* 114(5–6):197–207. doi:10.1002/bdr2.1992.
