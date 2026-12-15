@@ -1,6 +1,6 @@
 ##########################################
 ## created: 8/28/2026  
-## last modified: 12/11/2026
+## last modified: 12/14/2026
 ## author: tyler mcdaniel
 ## purpose: create Hazardous Sites data
 ##########################################
@@ -301,12 +301,21 @@ tri_clean %<>%
   st_as_sf(coords = c("longitude", "latitude"),
            crs = "WGS84")
 
-# add radius 
-tri_clean %<>%
+# add radius - needs to be done in parts
+tri_clean1 <- tri_clean %>%
+  filter(year > 2010) %>%
   st_buffer(dist = tri_radius)
+
+tri_clean2 <- tri_clean %>%
+  filter(year <= 2010) %>%
+  st_buffer(dist = tri_radius)
+
+tri_clean <- bind_rows(tri_clean1,
+                       tri_clean2)
 
 # save as .gdb file
 st_write(tri_clean, "clean_data/tri_clean.gdb")
+st_write(tri_clean, "clean_data/tri_clean.geojson")
 
 ################################################################################
 ## nei
