@@ -313,13 +313,12 @@ tri_clean2 <- tri_clean %>%
 tri_clean <- bind_rows(tri_clean1,
                        tri_clean2)
 
-# save as .gdb file
+# save as .geojson file
 st_write(tri_clean, "clean_data/tri_clean.gdb")
 st_write(tri_clean, "clean_data/tri_clean.geojson")
 
 ################################################################################
 ## nei
-
 
 
 ### 2023
