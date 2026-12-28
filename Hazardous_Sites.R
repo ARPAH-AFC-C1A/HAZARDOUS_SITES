@@ -118,8 +118,8 @@ brownfields_clean %<>%
 brownfields_clean %<>%
   st_buffer(dist = brownfield_radius)
 
-# save as .gdb file
-st_write(brownfields_clean, "clean_data/brownfields_clean.gdb")
+# save as .geojson file
+st_write(brownfields_clean, "clean_data/brownfields_clean.geojson")
 
 ################################################################################
 ## superfund sites
@@ -256,12 +256,11 @@ superfund_clean %<>%
 superfund_clean %<>%
   st_buffer(dist = superfund_radius)
 
-# save as .gdb file
-st_write(superfund_clean, "clean_data/superfund_clean.gdb")
+# save as .geojson file
+st_write(superfund_clean, "clean_data/superfund_clean.geojson")
 
 ################################################################################
 ## tris
-
 
 # function to clean tri data
 clean_tri <- function(year){
@@ -283,42 +282,58 @@ clean_tri <- function(year){
            on_site_release_total, 
            longitude, latitude)
   
+  # make spatial
+  tri_clean %<>%
+    st_as_sf(coords = c("longitude", "latitude"),
+             crs = "WGS84")
+  
+  # add buffer
+  tri_clean %<>%
+    st_buffer(dist = tri_radius) %>%
+    as.data.frame()
+  
   return(tri_clean)
   
 }
+
+# since working with small areas (400m radii), turning s2 off will save memory
+sf_use_s2(TRUE)  
 
 
 # TRI sites
 tri_clean <- pmap_dfr(list(as.list(seq(2000, 2024, 1))), 
                       clean_tri)
 
+# create fields only dataset
+tri_clean_fields <- tri_clean %>%
+  select(-geometry)
+
 # save
-write_csv(tri_clean, "clean_data/tri_clean.csv")
+write_csv(tri_clean_fields, "clean_data/tri_clean_fields.csv")
 # tri_clean <- read_csv("clean_data/tri_clean.csv")
 
 # make spatial
-tri_clean %<>%
-  st_as_sf(coords = c("longitude", "latitude"),
-           crs = "WGS84")
+tri_clean_geom <- tri_clean %>%
+  select(year, trifd, geometry) %>%
+  distinct() %>%
+  st_as_sf()
 
-# add radius - needs to be done in parts
-tri_clean1 <- tri_clean %>%
-  filter(year > 2010) %>%
-  st_buffer(dist = tri_radius)
-
-tri_clean2 <- tri_clean %>%
-  filter(year <= 2010) %>%
-  st_buffer(dist = tri_radius)
-
-tri_clean <- bind_rows(tri_clean1,
-                       tri_clean2)
+# limit to unique points
+tri_clean_geom <- tri_clean %>%
+  select(year, trifd, geometry) %>%
+  st_as_sf() #%>% 
+#  distinct()
 
 # save as .geojson file
-st_write(tri_clean, "clean_data/tri_clean.gdb")
-st_write(tri_clean, "clean_data/tri_clean.geojson")
+st_write(tri_clean_geom, "clean_data/tri_clean_geom.geojson")
+
+# can join tri_clean_fields and tri_clean_geom with a simple join based on year and trifd
+## e.g. 
+tri_clean <- tri_clean_fields %>%
+  left_join(tri_clean_geom)
 
 ################################################################################
-## nei
+## nei (note: incomplete for now)
 
 
 ### 2023
